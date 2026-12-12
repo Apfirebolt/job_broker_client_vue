@@ -33,6 +33,11 @@ const routes = [
         component: () => import('../views/Nodes.vue')
     },
     {
+        path: '/jobs',
+        name: 'Jobs',
+        component: () => import('../views/Jobs.vue')
+    },
+    {
         path: '/:catchAll(.*)',
         name: '404',
         component: NotFound
