@@ -30,25 +30,6 @@ const quickLinks = [
 
 <template>
   <div class="min-h-screen bg-surface text-ink">
-    <!-- Minimal Header -->
-    <header class="bg-surface-card border-b border-secondary/20">
-      <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-white font-heading font-bold text-sm">
-            JB
-          </div>
-          <span class="font-heading font-bold text-lg text-ink">Northwind Job Broker</span>
-        </div>
-
-        <nav class="flex items-center gap-6 text-sm font-medium text-ink-muted">
-          <router-link to="/" class="text-primary font-semibold">Home</router-link>
-          <router-link to="/jobs" class="hover:text-ink transition-colors">Jobs</router-link>
-          <router-link to="/nodes" class="hover:text-ink transition-colors">Nodes</router-link>
-          <router-link to="/costs" class="hover:text-ink transition-colors">Costs</router-link>
-        </nav>
-      </div>
-    </header>
-
     <!-- Main Content -->
     <main class="max-w-5xl mx-auto px-6 py-10 space-y-10">
       <!-- Intro Banner -->
