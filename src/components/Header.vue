@@ -35,8 +35,8 @@ async function handleLogout() {
           JB
         </div>
         <div class="flex items-center gap-2">
-          <span class="font-heading font-bold text-base sm:text-lg text-ink tracking-tight">
-            Northwind Job Broker
+          <span class="font-heading font-bold text-base sm:text-lg text-ink">
+            Northwind Jobs
           </span>
           <span
             class="hidden lg:inline-block text-[11px] font-medium px-2 py-0.5 rounded bg-surface text-ink-muted border border-secondary/20"

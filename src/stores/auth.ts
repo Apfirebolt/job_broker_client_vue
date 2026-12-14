@@ -87,7 +87,7 @@ export const useAuthStore = defineStore('auth', {
       this.loading = true;
 
       try {
-        const response = await httpClient.post<AuthUser>('users/auth', loginData);
+        const response = await httpClient.post<AuthUser>('auth/login', loginData);
         if (response.data) {
           this.persistSession(response.data);
           toast.success('Login successful!');
@@ -108,7 +108,7 @@ export const useAuthStore = defineStore('auth', {
       this.loading = true;
 
       try {
-        const response = await httpClient.post<AuthUser>('users', registerData);
+        const response = await httpClient.post<AuthUser>('auth/register', registerData);
         if (response.data && response.status === 201) {
           this.persistSession(response.data);
           toast.success('Registration successful!');
@@ -130,7 +130,7 @@ export const useAuthStore = defineStore('auth', {
 
       try {
         // httpClient interceptor already attaches Authorization: Bearer <token>
-        const response = await httpClient.get<AuthUser>('users/profile');
+        const response = await httpClient.get<AuthUser>('profile');
         if (response.data) {
           this.persistSession({ ...this.authData, ...response.data });
         }

@@ -8,13 +8,16 @@ import {
 } from '../stores/jobs';
 import Loader from '../components/Loader.vue';
 
+const jobTeams = ['vision', 'nlp', 'forecast', 'platform', 'speech'] as const;
+export type JobTeam = (typeof jobTeams)[number];
+
 interface Props {
   open: boolean;
-  defaultTeam?: string;
+  defaultTeam?: JobTeam;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  defaultTeam: 'vision-ml',
+  defaultTeam: 'vision',
 });
 
 const emit = defineEmits<{
@@ -133,22 +136,28 @@ async function handleSubmit() {
             {{ jobsStore.error }}
           </div>
 
-          <!-- Team -->
+          <!-- Team Select -->
           <div>
             <label
               for="job-team"
               class="block text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5"
             >
-              Team Name
+              Team
             </label>
-            <input
+            <select
               id="job-team"
               v-model="form.team"
-              type="text"
               required
-              placeholder="e.g. vision-ml"
-              class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-primary transition-colors"
-            />
+              class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-primary transition-colors"
+            >
+              <option
+                v-for="team in jobTeams"
+                :key="team"
+                :value="team"
+              >
+                {{ team }}
+              </option>
+            </select>
           </div>
 
           <!-- GPU Selector -->

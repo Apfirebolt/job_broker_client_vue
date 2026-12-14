@@ -7,11 +7,13 @@ import {
   type JobSummary,
 } from '../stores/jobs';
 import AddJobModal from '../components/JobModal.vue';
+import CostReportModal from '../components/CostReportModal.vue';
 import Loader from '../components/Loader.vue';
 
 const jobsStore = useJobsStore();
 
 const isAddModalOpen = ref(false);
+const isCostReportModalOpen = ref(false);
 const activeTab = ref<'all' | 'queue' | 'running' | 'completed'>('all');
 const teamFilter = ref('');
 const activeActionJobId = ref<string | null>(null);
@@ -118,7 +120,7 @@ async function handleCancel(jobId: string) {
 
 async function handleDelete(jobId: string) {
   activeActionJobId.value = jobId;
-  await jobsStore.deleteJob(jobId);
+  await jobsStore.deleteJobById(jobId);
   activeActionJobId.value = null;
 }
 
@@ -141,6 +143,14 @@ async function handleJobCreated() {
       </div>
 
       <div class="flex items-center gap-3 self-start sm:self-auto">
+        <button
+          type="button"
+          @click="isCostReportModalOpen = true"
+          class="font-button px-3.5 py-2 rounded-lg border border-secondary/30 bg-surface-card hover:bg-surface text-xs font-semibold text-ink transition-colors cursor-pointer"
+        >
+          Cost Report
+        </button>
+
         <button
           type="button"
           @click="handleRefresh"
@@ -462,6 +472,11 @@ async function handleJobCreated() {
       :open="isAddModalOpen"
       @close="isAddModalOpen = false"
       @created="handleJobCreated"
+    />
+
+    <CostReportModal
+      :open="isCostReportModalOpen"
+      @close="isCostReportModalOpen = false"
     />
 
     <!-- Job Detail Modal -->

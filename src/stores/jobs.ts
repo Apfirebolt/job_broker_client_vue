@@ -48,6 +48,34 @@ export interface CancelJobPayload {
   reason?: string;
 }
 
+export interface CostReportParams {
+  start_time: string;
+  end_time: string;
+}
+
+export interface CostReportTeam {
+  team: string;
+  gpu_hours: number;
+  direct_job_cost: number;
+  idle_allocated_cost: number;
+  total_cost: number;
+  total_jobs: number;
+  succeeded_jobs: number;
+  failed_jobs: number;
+  cancelled_jobs: number;
+  p50_wait_time_seconds: number;
+  p95_wait_time_seconds: number;
+  p99_wait_time_seconds: number;
+}
+
+export interface CostReport {
+  start_time: string;
+  end_time: string;
+  total_cluster_cost: number;
+  total_idle_cost: number;
+  teams: CostReportTeam[];
+}
+
 interface ApiErrorResponse {
   message?: string;
   detail?: string;
@@ -57,6 +85,7 @@ interface JobsState {
   jobs: JobSummary[];
   queue: JobSummary[];
   selectedJob: JobDetail | null;
+  costReport: CostReport | null;
   loading: boolean;
   actionLoading: boolean;
   error: string | null;
@@ -67,6 +96,7 @@ export const useJobsStore = defineStore('jobs', {
     jobs: [],
     queue: [],
     selectedJob: null,
+    costReport: null,
     loading: false,
     actionLoading: false,
     error: null,
@@ -194,6 +224,25 @@ export const useJobsStore = defineStore('jobs', {
       }
     },
 
+    // GET /api/jobs/cost-report
+    async generateCostReport(params: CostReportParams): Promise<CostReport | null> {
+      this.actionLoading = true;
+      this.error = null;
+
+      try {
+        const response = await httpClient.get<CostReport>('jobs/cost-report', {
+          params,
+        });
+        this.costReport = response.data;
+        return response.data;
+      } catch (error) {
+        this.error = this.extractErrorMessage(error);
+        return null;
+      } finally {
+        this.actionLoading = false;
+      }
+    },
+
     // POST /api/jobs
     async submitJob(payload: SubmitJobPayload): Promise<JobDetail | null> {
       this.actionLoading = true;
@@ -249,6 +298,28 @@ export const useJobsStore = defineStore('jobs', {
         this.queue = this.queue.filter((j) => j.id !== job_id);
 
         if (this.selectedJob?.id === job_id) {
+          this.selectedJob = null;
+        }
+        return true;
+      } catch (error) {
+        this.error = this.extractErrorMessage(error);
+        return false;
+      } finally {
+        this.actionLoading = false;
+      }
+    },
+
+    // delete job
+    async deleteJobById(jobId: string): Promise<boolean> {
+      this.actionLoading = true;
+      this.error = null;
+
+      try {
+        await httpClient.delete(`jobs/${jobId}`);
+        this.jobs = this.jobs.filter((j) => j.id !== jobId);
+        this.queue = this.queue.filter((j) => j.id !== jobId);
+
+        if (this.selectedJob?.id === jobId) {
           this.selectedJob = null;
         }
         return true;
