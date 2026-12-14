@@ -173,7 +173,7 @@ async function handleJobCreated() {
     <!-- Error Banner -->
     <div
       v-if="jobsStore.error"
-      class="rounded-xl bg-danger/10 border border-danger/25 px-4 py-3 flex items-center justify-between text-xs font-medium text-danger"
+      class="rounded-xl bg-white border border-danger/25 px-4 py-3 flex items-center justify-between text-xs font-medium text-danger"
     >
       <span>{{ jobsStore.error }}</span>
       <button

@@ -21,12 +21,14 @@ const routes = [
     {
         path: '/nodes',
         name: 'Nodes',
-        component: () => import('../views/Nodes.vue')
+        component: () => import('../views/Nodes.vue'),
+        meta: { requiresAuth: true }
     },
     {
         path: '/jobs',
         name: 'Jobs',
-        component: () => import('../views/Jobs.vue')
+        component: () => import('../views/Jobs.vue'),
+        meta: { requiresAuth: true }
     },
     {
         path: '/:catchAll(.*)',
@@ -40,6 +42,13 @@ const router = createRouter({
     routes
 })
 
-// router.beforeEach(authGuard)
+router.beforeEach((to) => {
+    if (to.meta.requiresAuth && !localStorage.getItem('accessToken')) {
+        return {
+            name: 'Login',
+            query: { redirect: to.fullPath }
+        }
+    }
+})
 
 export default router

@@ -11,12 +11,13 @@ const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Jobs', to: '/jobs' },
   { label: 'Nodes', to: '/nodes' },
-  { label: 'Costs', to: '/costs' },
 ];
 
 function isActive(path: string): boolean {
   return route.path === path;
 }
+
+console.log(authStore.authData)
 
 async function handleLogout() {
   mobileMenuOpen.value = false;
@@ -67,10 +68,11 @@ async function handleLogout() {
         <template v-if="authStore.isAuthenticated">
           <div class="text-right mr-1">
             <p class="text-xs font-semibold text-ink leading-tight">
-              {{ authStore.authData?.username || authStore.authData?.email }}
+              {{ authStore.authData?.user?.username || 'Logged in user' }}
             </p>
-            <p v-if="authStore.userTeam" class="text-[11px] text-ink-muted">
-              Team: {{ authStore.userTeam }}
+            <p class="text-[11px] text-ink-muted">
+              {{ authStore.authData?.user?.email }}
+              <span v-if="authStore.userTeam"> · {{ authStore.userTeam }}</span>
             </p>
           </div>
           <button
@@ -145,9 +147,15 @@ async function handleLogout() {
 
       <div class="pt-3 border-t border-secondary/15 flex items-center justify-between px-3">
         <template v-if="authStore.isAuthenticated">
-          <span class="text-xs font-medium text-ink">
-            {{ authStore.authData?.username || authStore.authData?.email }}
-          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-ink truncate">
+              {{ authStore.authData?.username || 'Logged in user' }}
+            </p>
+            <p class="text-[11px] text-ink-muted truncate">
+              {{ authStore.authData?.email }}
+              <span v-if="authStore.userTeam"> · {{ authStore.userTeam }}</span>
+            </p>
+          </div>
           <button
             type="button"
             @click="handleLogout"

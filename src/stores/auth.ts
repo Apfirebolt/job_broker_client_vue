@@ -1,16 +1,24 @@
 import { defineStore } from 'pinia';
 import { AxiosError } from 'axios';
 import Cookies from 'js-cookie';
-import { useToast } from 'vue-toastification'; // or swap with your toast library
+import { useToast } from 'vue-toastification';
 import router from '../routes';
 import httpClient from '../plugins/interceptor';
 
-export interface AuthUser {
-  id: string;
+export interface UserProfile {
+  id: number;
   username: string;
   email: string;
-  team?: string;
-  token: string;
+  first_name: string | null;
+  last_name: string | null;
+  profile_image: string | null;
+  team?: string | null;
+}
+
+export interface AuthUser {
+  access_token: string;
+  token_type: string;
+  user: UserProfile;
 }
 
 export interface RegisterPayload {
@@ -26,6 +34,7 @@ export interface LoginPayload {
 
 interface ApiErrorResponse {
   message?: string;
+  detail?: string;
 }
 
 interface AuthState {
@@ -55,8 +64,9 @@ export const useAuthStore = defineStore('auth', {
 
   getters: {
     getAuthData: (state): AuthUser | null => state.authData,
-    isAuthenticated: (state): boolean => Boolean(state.authData?.token),
-    userTeam: (state): string | null => state.authData?.team ?? null,
+    currentUser: (state): UserProfile | null => state.authData?.user ?? null,
+    isAuthenticated: (state): boolean => Boolean(state.authData?.access_token),
+    userTeam: (state): string | null => state.authData?.user?.team ?? null,
     isLoading: (state): boolean => state.loading,
   },
 
@@ -65,7 +75,7 @@ export const useAuthStore = defineStore('auth', {
       this.authData = user;
       Cookies.set(COOKIE_KEY, JSON.stringify(user), { expires: 30 });
       // Sync with localStorage so httpClient request interceptor attaches Bearer token
-      localStorage.setItem('accessToken', user.token);
+      localStorage.setItem('accessToken', user.access_token);
     },
 
     clearSession() {
@@ -78,6 +88,7 @@ export const useAuthStore = defineStore('auth', {
       if (error instanceof AxiosError) {
         const data = error.response?.data as ApiErrorResponse | undefined;
         if (data?.message) return data.message;
+        if (data?.detail) return data.detail;
       }
       return 'An unexpected error occurred!';
     },
@@ -91,7 +102,8 @@ export const useAuthStore = defineStore('auth', {
         if (response.data) {
           this.persistSession(response.data);
           toast.success('Login successful!');
-          await router.push('/');
+          const redirect = router.currentRoute.value.query.redirect;
+          await router.push(typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/');
           return true;
         }
         return false;
@@ -112,7 +124,8 @@ export const useAuthStore = defineStore('auth', {
         if (response.data && response.status === 201) {
           this.persistSession(response.data);
           toast.success('Registration successful!');
-          await router.push('/');
+          const redirect = router.currentRoute.value.query.redirect;
+          await router.push(typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/');
           return true;
         }
         return false;
@@ -124,15 +137,21 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    async getProfileData(): Promise<AuthUser | null> {
-      if (!this.authData?.token) return null;
+    async getProfileData(): Promise<UserProfile | null> {
+      if (!this.authData?.access_token) return null;
       this.loading = true;
 
       try {
         // httpClient interceptor already attaches Authorization: Bearer <token>
-        const response = await httpClient.get<AuthUser>('profile');
+        const response = await httpClient.get<UserProfile>('profile');
         if (response.data) {
-          this.persistSession({ ...this.authData, ...response.data });
+          this.persistSession({
+            ...this.authData,
+            user: {
+              ...this.authData.user,
+              ...response.data,
+            },
+          });
         }
         return response.data;
       } catch (error) {
