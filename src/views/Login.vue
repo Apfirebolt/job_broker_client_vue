@@ -13,6 +13,9 @@ const form = reactive({
 const showPassword = ref(false);
 const errorMessage = ref<string | null>(null);
 
+const heroImageUrl =
+  'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1600&q=80';
+
 async function handleSubmit() {
   errorMessage.value = null;
 
@@ -33,28 +36,41 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface text-ink flex flex-col">
-    <!-- Centered Login Card -->
-    <main class="flex-1 flex items-center justify-center px-6 py-12">
-      <div class="w-full max-w-md space-y-6">
-        <!-- Page Heading -->
+  <div class="min-h-screen bg-surface text-ink grid lg:grid-cols-2">
+    <!-- Left Column: Form -->
+    <main class="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+      <!-- Centered Form Container -->
+      <div class="w-full max-w-md mx-auto my-auto py-10 space-y-6">
         <div>
-          <h1 class="font-heading text-2xl sm:text-3xl font-bold text-ink">
+          <h1 class="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-ink">
             Sign In
           </h1>
-          <p class="font-body text-sm text-ink-muted mt-1">
+          <p class="font-body text-sm text-ink-muted mt-1.5">
             Access your team’s GPU queue, active nodes, and cost attribution reports.
           </p>
         </div>
 
         <!-- Form Card -->
-        <div class="bg-surface-card border border-secondary/20 rounded-xl p-6 sm:p-8 shadow-xs">
+        <div class="bg-surface-card border border-secondary/20 rounded-2xl p-6 sm:p-8 shadow-sm">
           <!-- Inline Error Banner -->
           <div
             v-if="errorMessage"
-            class="mb-5 rounded-lg bg-danger/10 border border-danger/25 px-3.5 py-2.5 text-xs font-medium text-danger"
+            role="alert"
+            class="mb-5 flex items-start gap-2.5 rounded-lg bg-danger/10 border border-danger/25 px-3.5 py-2.5 text-xs font-medium text-danger"
           >
-            {{ errorMessage }}
+            <svg
+              class="h-4 w-4 shrink-0 mt-0.5"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span>{{ errorMessage }}</span>
           </div>
 
           <form @submit.prevent="handleSubmit" class="space-y-5">
@@ -72,7 +88,7 @@ async function handleSubmit() {
                 required
                 autocomplete="email"
                 placeholder="user@example.com"
-                class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-primary transition-colors"
+                class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
               />
             </div>
 
@@ -91,12 +107,13 @@ async function handleSubmit() {
                   required
                   autocomplete="current-password"
                   placeholder="••••••••"
-                  class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 pr-16 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-primary transition-colors"
+                  class="w-full rounded-lg border border-secondary/30 bg-surface px-3.5 py-2.5 pr-16 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
                 />
                 <button
                   type="button"
                   @click="showPassword = !showPassword"
-                  class="font-button absolute inset-y-0 right-3 text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                  class="font-button absolute inset-y-0 right-3 inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
                 >
                   {{ showPassword ? 'Hide' : 'Show' }}
                 </button>
@@ -106,7 +123,7 @@ async function handleSubmit() {
             <button
               type="submit"
               :disabled="authStore.isLoading"
-              class="font-button w-full inline-flex items-center justify-center bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors shadow-xs cursor-pointer"
+              class="font-button w-full inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-all shadow-xs cursor-pointer"
             >
               <Loader
                 v-if="authStore.isLoading"
@@ -114,7 +131,10 @@ async function handleSubmit() {
                 size="sm"
                 label="Signing in..."
               />
-              <span v-else>Sign In →</span>
+              <template v-else>
+                <span>Sign In</span>
+                <span aria-hidden="true">→</span>
+              </template>
             </button>
           </form>
         </div>
@@ -131,5 +151,34 @@ async function handleSubmit() {
         </p>
       </div>
     </main>
+
+    <!-- Right Column: Visual Showcase Panel -->
+    <aside class="hidden lg:block relative overflow-hidden bg-slate-950 border-l border-secondary/20">
+      <img
+        :src="heroImageUrl"
+        alt="High-density server cluster infrastructure"
+        class="absolute inset-0 h-full w-full object-cover object-center opacity-55 scale-105 transition-transform duration-700"
+      />
+
+      <!-- Gradient Overlay for Legibility -->
+      <div
+        class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-900/30"
+      />
+
+      <!-- Content Overlay -->
+      <div class="relative h-full flex flex-col justify-between p-12 text-white">
+        <!-- Bottom Feature Highlight Card -->
+        <div class="max-w-lg space-y-5">
+          <blockquote class="space-y-2">
+            <p class="font-heading text-2xl font-semibold leading-snug text-white">
+              Deterministic GPU scheduling with real-time node visibility and per-job cost attribution.
+            </p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Monitor queue priority, inspect active VRAM allocation across H100 and A100 nodes, and export team usage breakdowns in one place.
+            </p>
+          </blockquote>
+        </div>
+      </div>
+    </aside>
   </div>
 </template>
