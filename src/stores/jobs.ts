@@ -76,6 +76,13 @@ export interface CostReport {
   teams: CostReportTeam[];
 }
 
+export interface TraceReplayResult {
+  jobs_submitted: number;
+  jobs_failed: number;
+  unique_teams: number;
+  teams: string[];
+}
+
 interface ApiErrorResponse {
   message?: string;
   detail?: string;
@@ -86,6 +93,7 @@ interface JobsState {
   queue: JobSummary[];
   selectedJob: JobDetail | null;
   costReport: CostReport | null;
+  replayResult: TraceReplayResult | null;
   loading: boolean;
   actionLoading: boolean;
   error: string | null;
@@ -97,6 +105,7 @@ export const useJobsStore = defineStore('jobs', {
     queue: [],
     selectedJob: null,
     costReport: null,
+    replayResult: null,
     loading: false,
     actionLoading: false,
     error: null,
@@ -243,6 +252,40 @@ export const useJobsStore = defineStore('jobs', {
       }
     },
 
+    // POST /api/jobs/replay/trace (CSV multipart upload)
+    async replayTraceCsv(file: File): Promise<TraceReplayResult | null> {
+      this.actionLoading = true;
+      this.error = null;
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await httpClient.post<TraceReplayResult>(
+          'jobs/replay/trace',
+          formData,
+          {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          }
+        );
+
+        this.replayResult = response.data;
+
+        if (response.data.jobs_submitted > 0) {
+          await Promise.all([this.fetchJobs(), this.fetchQueue()]);
+        }
+
+        return response.data;
+      } catch (error) {
+        this.error = this.extractErrorMessage(error);
+        return null;
+      } finally {
+        this.actionLoading = false;
+      }
+    },
+
     // POST /api/jobs
     async submitJob(payload: SubmitJobPayload): Promise<JobDetail | null> {
       this.actionLoading = true;
@@ -293,12 +336,25 @@ export const useJobsStore = defineStore('jobs', {
 
       try {
         const response = await httpClient.post<JobDetail | void>(
-          `jobs/${job_id}/cancel`, reason ? { reason } : {} );  if (response.data && typeof response.data === 'object' && 'id' in response.data) { this.syncJobInLists(response.data); return response.data; }  // Fallback if backend returns 204 No Content const target = this.jobs.find((j) => j.id === job_id); if (target) { target.status = 'cancelled'; target.node_id = null; } this.queue = this.queue.filter((j) => j.id !== job_id); if (this.selectedJob?.id === job_id) { this.selectedJob.status = 'cancelled'; this.selectedJob.node_id = null; } return true; } catch (error) { this.error = this.extractErrorMessage(error); return false; } finally { this.actionLoading = false; } },  // DELETE /api/jobs/:job_id async deleteJob(jobId: string): Promise<boolean> { this.actionLoading = true; this.error = null;  try { await httpClient.delete(`jobs/${jobId}`);
-        this.jobs = this.jobs.filter((j) => j.id !== job_id);
-        this.queue = this.queue.filter((j) => j.id !== job_id);
+          `jobs/${job_id}/cancel`,
+          reason ? { reason } : {}
+        );
 
+        if (response.data && typeof response.data === 'object' && 'id' in response.data) {
+          this.syncJobInLists(response.data);
+          return response.data;
+        }
+
+        // Fallback if backend returns 204 No Content
+        const target = this.jobs.find((j) => j.id === job_id);
+        if (target) {
+          target.status = 'cancelled';
+          target.node_id = null;
+        }
+        this.queue = this.queue.filter((j) => j.id !== job_id);
         if (this.selectedJob?.id === job_id) {
-          this.selectedJob = null;
+          this.selectedJob.status = 'cancelled';
+          this.selectedJob.node_id = null;
         }
         return true;
       } catch (error) {
@@ -309,8 +365,8 @@ export const useJobsStore = defineStore('jobs', {
       }
     },
 
-    // delete job
-    async deleteJobById(jobId: string): Promise<boolean> {
+    // DELETE /api/jobs/:job_id
+    async deleteJob(jobId: string): Promise<boolean> {
       this.actionLoading = true;
       this.error = null;
 
@@ -329,6 +385,15 @@ export const useJobsStore = defineStore('jobs', {
       } finally {
         this.actionLoading = false;
       }
+    },
+
+    // Alias kept for compatibility with existing views
+    async deleteJobById(jobId: string): Promise<boolean> {
+      return this.deleteJob(jobId);
+    },
+
+    clearReplayResult(): void {
+      this.replayResult = null;
     },
 
     clearSelectedJob(): void {

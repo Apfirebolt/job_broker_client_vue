@@ -149,10 +149,10 @@ async function handleLogout() {
         <template v-if="authStore.isAuthenticated">
           <div class="min-w-0">
             <p class="text-xs font-semibold text-ink truncate">
-              {{ authStore.authData?.username || 'Logged in user' }}
+              {{ authStore.authData?.user.username || 'Logged in user' }}
             </p>
             <p class="text-[11px] text-ink-muted truncate">
-              {{ authStore.authData?.email }}
+              {{ authStore.authData?.user.email }}
               <span v-if="authStore.userTeam"> · {{ authStore.userTeam }}</span>
             </p>
           </div>

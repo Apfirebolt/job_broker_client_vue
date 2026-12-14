@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   useJobsStore,
   type JobPriority,
@@ -8,19 +8,62 @@ import {
 } from '../stores/jobs';
 import AddJobModal from '../components/JobModal.vue';
 import CostReportModal from '../components/CostReportModal.vue';
+import ReplayTraceModal from '../components/ReplayTraceModal.vue';
 import Loader from '../components/Loader.vue';
+
+const POLL_INTERVAL_MS = 30_000;
 
 const jobsStore = useJobsStore();
 
 const isAddModalOpen = ref(false);
 const isCostReportModalOpen = ref(false);
+const isReplayTraceModalOpen = ref(false);
 const activeTab = ref<'all' | 'queue' | 'running' | 'completed'>('all');
 const teamFilter = ref('');
 const activeActionJobId = ref<string | null>(null);
 const isDetailModalOpen = ref(false);
 
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+async function syncJobsData() {
+  if (jobsStore.loading) return;
+
+  const tasks: Promise<unknown>[] = [
+    jobsStore.fetchJobs(),
+    jobsStore.fetchQueue(),
+  ];
+
+  if (isDetailModalOpen.value && jobsStore.selectedJob?.id) {
+    tasks.push(jobsStore.fetchJobById(jobsStore.selectedJob.id));
+  }
+
+  await Promise.all(tasks);
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void syncJobsData();
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([jobsStore.fetchJobs(), jobsStore.fetchQueue()]);
+  await syncJobsData();
+
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void syncJobsData();
+    }
+  }, POLL_INTERVAL_MS);
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+});
+
+onUnmounted(() => {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 
 const displayedJobs = computed<JobSummary[]>(() => {
@@ -96,7 +139,7 @@ function canCancel(status: JobStatus): boolean {
 }
 
 async function handleRefresh() {
-  await Promise.all([jobsStore.fetchJobs(), jobsStore.fetchQueue()]);
+  await syncJobsData();
 }
 
 async function handleInspect(jobId: string) {
@@ -142,7 +185,15 @@ async function handleJobCreated() {
         </p>
       </div>
 
-      <div class="flex items-center gap-3 self-start sm:self-auto">
+      <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <button
+          type="button"
+          @click="isReplayTraceModalOpen = true"
+          class="font-button px-3.5 py-2 rounded-lg border border-secondary/30 bg-surface-card hover:bg-surface text-xs font-semibold text-ink transition-colors cursor-pointer"
+        >
+          Replay Trace
+        </button>
+
         <button
           type="button"
           @click="isCostReportModalOpen = true"
@@ -477,6 +528,11 @@ async function handleJobCreated() {
     <CostReportModal
       :open="isCostReportModalOpen"
       @close="isCostReportModalOpen = false"
+    />
+
+    <ReplayTraceModal
+      :open="isReplayTraceModalOpen"
+      @close="isReplayTraceModalOpen = false"
     />
 
     <!-- Job Detail Modal -->
