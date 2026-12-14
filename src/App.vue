@@ -1,13 +1,11 @@
 <template>
-  <div class="bg-secondary text-white">
-    <HeaderComponent />
+  <HeaderComponent />
     <router-view v-slot="{ Component }">
       <transition name="fade" mode="out-in">
         <component :is="Component" />
       </transition>
     </router-view>
     <FooterComponent />
-  </div>
 </template>
 
 <script setup lang="ts">
