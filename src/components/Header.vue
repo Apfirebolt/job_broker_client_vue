@@ -39,11 +39,6 @@ async function handleLogout() {
           <span class="font-heading font-bold text-base sm:text-lg text-ink">
             Northwind Jobs
           </span>
-          <span
-            class="hidden lg:inline-block text-[11px] font-medium px-2 py-0.5 rounded bg-surface text-ink-muted border border-secondary/20"
-          >
-            UTC
-          </span>
         </div>
       </router-link>
 

@@ -215,6 +215,25 @@ export const useJobsStore = defineStore('jobs', {
       }
     },
 
+    // delete all jobs
+    async deleteAllJobs(): Promise<boolean> {
+      this.actionLoading = true;
+      this.error = null;
+
+      try {
+        await httpClient.delete('jobs/all');
+        this.jobs = [];
+        this.queue = [];
+        this.selectedJob = null;
+        return true;
+      } catch (error) {
+        this.error = this.extractErrorMessage(error);
+        return false;
+      } finally {
+        this.actionLoading = false;
+      }
+    },
+
     // GET /api/jobs/:id
     async fetchJobById(jobId: string): Promise<JobDetail | null> {
       this.loading = true;

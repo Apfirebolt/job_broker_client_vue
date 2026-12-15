@@ -5,7 +5,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios';
 
-const baseURL: string = import.meta.env.VITE_API_URL || 'https://cloud.codewalk.in/api';
+const baseURL: string = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 const httpClient: AxiosInstance = axios.create({
   baseURL,

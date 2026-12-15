@@ -73,18 +73,6 @@ const navigation = [
       <div
         class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs"
       >
-        <div class="flex items-center gap-2 text-ink">
-          <span class="relative flex h-2 w-2">
-            <span
-              class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"
-            />
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-success" />
-          </span>
-          <span class="font-medium">Scheduler &amp; Idle Reaper Active</span>
-          <span class="text-secondary/50">·</span>
-          <span class="text-ink-muted">UTC Clock</span>
-        </div>
-
         <p>© {{ currentYear }} Northwind Labs. All rights reserved.</p>
       </div>
     </div>

@@ -277,6 +277,20 @@ function resetFilters() {
           <span>Replay Trace</span>
         </button>
 
+        <!-- Delete All Jobs -->
+        <button
+          type="button"
+          @click="jobsStore.deleteAllJobs()"
+          class="font-button inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-secondary/30 bg-surface-card hover:bg-surface text-xs font-semibold text-ink transition-all cursor-pointer"
+        >
+          <svg class="h-3.5 w-3.5 text-ink-muted" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              d="M6 2a1 1 0 00-1 1v1H3.5A1.5 1.5 0 002 5.5v11A1.5 1.5 0 003.5 18h13a1.5 1.5 0 001.5-1.5v-11A1.5 1.5 0 0016.5 4H15V3a1 1 0 00-1-1H6zm2 4a.5.5 0 011 0v8a.5.5 0 01-1 0V6zm4 0a.5.5 0 011 0v8a.5.5 0 01-1 0V6z"
+            />
+          </svg>
+          <span>Delete All Jobs</span>
+        </button>
+
         <button
           type="button"
           @click="isCostReportModalOpen = true"

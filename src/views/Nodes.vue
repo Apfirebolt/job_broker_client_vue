@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   useCloudStore,
   MAX_ACTIVE_NODES,
@@ -8,6 +8,8 @@ import {
 } from '../stores/cloud';
 import AddNodeModal from '../components/NodeModal.vue';
 import Loader from '../components/Loader.vue';
+
+const POLL_INTERVAL_MS = 30_000;
 
 const cloudStore = useCloudStore();
 
@@ -18,8 +20,70 @@ const searchQuery = ref('');
 const terminatingId = ref<string | null>(null);
 const copiedNodeId = ref<string | null>(null);
 
-onMounted(async () => {
+const knownNodeIds = ref<Set<string>>(new Set());
+const newlySpawnedIds = ref<Set<string>>(new Set());
+const newNodesNoticeCount = ref(0);
+
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let highlightClearTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function syncNodesData(isInitial = false) {
+  if (cloudStore.loading) return;
+
   await cloudStore.fetchNodes();
+
+  const currentIds = new Set(cloudStore.nodes.map((n) => n.id));
+
+  if (isInitial) {
+    knownNodeIds.value = currentIds;
+    return;
+  }
+
+  const discovered = cloudStore.nodes.filter((n) => !knownNodeIds.value.has(n.id));
+  knownNodeIds.value = currentIds;
+
+  if (discovered.length > 0) {
+    newNodesNoticeCount.value = discovered.length;
+    newlySpawnedIds.value = new Set(discovered.map((n) => n.id));
+
+    if (highlightClearTimer !== null) {
+      clearTimeout(highlightClearTimer);
+    }
+    highlightClearTimer = setTimeout(() => {
+      newlySpawnedIds.value = new Set();
+      newNodesNoticeCount.value = 0;
+    }, 15_000);
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void syncNodesData(false);
+  }
+}
+
+onMounted(async () => {
+  await syncNodesData(true);
+
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void syncNodesData(false);
+    }
+  }, POLL_INTERVAL_MS);
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+});
+
+onUnmounted(() => {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (highlightClearTimer !== null) {
+    clearTimeout(highlightClearTimer);
+    highlightClearTimer = null;
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 
 const baseNodes = computed<CloudNode[]>(() => {
@@ -125,7 +189,12 @@ async function handleTerminate(nodeId: string) {
 }
 
 async function handleRefresh() {
-  await cloudStore.fetchNodes();
+  await syncNodesData(false);
+}
+
+function dismissNewNodesNotice() {
+  newNodesNoticeCount.value = 0;
+  newlySpawnedIds.value = new Set();
 }
 
 function resetFilters() {
@@ -139,7 +208,13 @@ function resetFilters() {
     <!-- Page Header -->
     <section class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
       <div class="space-y-1.5">
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full bg-success/10 border border-success/25 px-2.5 py-0.5 text-[11px] font-semibold text-success"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+            Auto-sync · 30s
+          </span>
           <span
             v-if="!cloudStore.canLaunchNode"
             class="inline-flex items-center rounded-full bg-warning/15 border border-warning/25 px-2.5 py-0.5 text-[11px] font-semibold text-warning"
@@ -195,6 +270,27 @@ function resetFilters() {
         </button>
       </div>
     </section>
+
+    <!-- New Spawned Nodes Notice Banner -->
+    <div
+      v-if="newNodesNoticeCount > 0"
+      role="status"
+      class="rounded-xl bg-info/10 border border-info/25 px-4 py-3 flex items-center justify-between gap-4 text-xs font-medium text-info"
+    >
+      <div class="flex items-center gap-2.5">
+        <span class="h-2 w-2 rounded-full bg-info animate-ping" />
+        <span>
+          {{ newNodesNoticeCount }} new node{{ newNodesNoticeCount > 1 ? 's' : '' }} spawned in the cluster.
+        </span>
+      </div>
+      <button
+        type="button"
+        @click="dismissNewNodesNotice"
+        class="font-button font-semibold underline shrink-0 cursor-pointer"
+      >
+        Dismiss
+      </button>
+    </div>
 
     <!-- Error Banner -->
     <div
@@ -512,7 +608,10 @@ function resetFilters() {
             <tr
               v-for="node in displayedNodes"
               :key="node.id"
-              :class="{ 'opacity-70': node.status === 'terminated' }"
+              :class="[
+                { 'opacity-70': node.status === 'terminated' },
+                { 'bg-info/5': newlySpawnedIds.has(node.id) },
+              ]"
               class="group hover:bg-surface/40 transition-colors"
             >
               <!-- ID & Type -->
@@ -532,6 +631,13 @@ function resetFilters() {
                       Copied
                     </span>
                   </button>
+
+                  <span
+                    v-if="newlySpawnedIds.has(node.id)"
+                    class="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25"
+                  >
+                    New
+                  </span>
 
                   <span
                     v-if="node.is_interruptible"
