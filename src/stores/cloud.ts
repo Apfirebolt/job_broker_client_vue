@@ -197,6 +197,24 @@ export const useCloudStore = defineStore('cloud', {
       }
     },
 
+    // delete all nodes
+    async terminateAllNodes(): Promise<boolean> {
+      this.actionLoading = true;
+      this.error = null;
+
+      try {
+        await httpClient.delete('nodes/all');
+        this.nodes = [];
+        this.selectedNode = null;
+        return true;
+      } catch (error) {
+        this.error = this.extractErrorMessage(error);
+        return false;
+      } finally {
+        this.actionLoading = false;
+      }
+    },
+
     clearError(): void {
       this.error = null;
     },

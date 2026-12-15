@@ -62,6 +62,10 @@ function handleVisibilityChange() {
   }
 }
 
+function handleTerminateAllNodes() {
+  void cloudStore.terminateAllNodes();
+}
+
 onMounted(async () => {
   await syncNodesData(true);
 
@@ -267,6 +271,21 @@ function resetFilters() {
             />
           </svg>
           <span>Launch Node</span>
+        </button>
+
+        <!-- Delete all nodes -->
+        <button
+          type="button"
+          @click="handleTerminateAllNodes"
+          :disabled="cloudStore.nodes.length === 0"
+          class="font-button inline-flex items-center gap-1.5 bg-danger hover:bg-danger-hover disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all shadow-xs cursor-pointer"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              d="M6 2a1 1 0 00-1 1v1H3.5a.5.5 0 000 1H4v10a2 2 0 002 2h8a2 2 0 002-2V5h.5a.5.5 0 000-1H15V3a1 1 0 00-1-1H6zm2 4a.5.5 0 011 0v8a.5.5 0 01-1 0V6zm4 0a.5.5 0 011 0v8a.5.5 0 01-1 0V6z"
+            />
+          </svg>
+          <span>Terminate All Nodes</span>
         </button>
       </div>
     </section>
