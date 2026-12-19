@@ -31,6 +31,18 @@ const routes = [
         meta: { requiresAuth: true }
     },
     {
+        path: '/voice-chat',
+        name: 'VoiceChat',
+        component: () => import('../views/VoiceChatRoom.vue'),
+        meta: { requiresAuth: true }
+    },
+    {
+        path: '/voice-chat-room/:id',
+        name: 'VoiceChatDetail',
+        component: () => import('../views/VoiceRoomDetailView.vue'),
+        meta: { requiresAuth: true }
+    },
+    {
         path: '/:catchAll(.*)',
         name: '404',
         component: NotFound
