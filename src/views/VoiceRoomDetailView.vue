@@ -27,7 +27,8 @@ function getWsBaseUrl(): string {
 
   // Fallback for local dev when VITE_API_BASE_URL isn't set
   if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-    return 'ws://localhost:8000/api/voicechat/ws';
+    return 'wss://cloud.codewalk.in/api/voicechat/ws';
+    // return 'ws://localhost:8000/api/voicechat/ws';
   }
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
