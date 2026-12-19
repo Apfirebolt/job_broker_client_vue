@@ -3,7 +3,7 @@ import { ref } from 'vue';
 interface AnalyserEntry {
   source: MediaStreamAudioSourceNode;
   analyser: AnalyserNode;
-  data: Uint8Array;
+  data: Uint8Array<ArrayBuffer>;
 }
 
 export function useActiveSpeaker(threshold = 18) {

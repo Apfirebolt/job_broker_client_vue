@@ -8,14 +8,6 @@ import {
 } from '../stores/voiceroom';
 import Loader from '../components/Loader.vue';
 
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    // Once deployed behind coturn on your VPS, add your TURN server here:
-    // { urls: 'turn:rtc.codewalk.in:3478', username: '...', credential: '...' },
-  ],
-};
-
 const voiceStore = useVoiceChatStore();
 const router = useRouter();
 
@@ -37,7 +29,6 @@ const rtcError = ref<string | null>(null);
 const wsRef = ref<WebSocket | null>(null);
 const localStreamRef = ref<MediaStream | null>(null);
 const peerConnections = new Map<string, RTCPeerConnection>();
-const audioContainerRef = ref<HTMLDivElement | null>(null);
 
 const displayedRooms = computed<VoiceRoom[]>(() => {
   const query = searchQuery.value.trim().toLowerCase();
@@ -492,8 +483,5 @@ onUnmounted(() => {
         </table>
       </div>
     </section>
-
-    <!-- Hidden container for remote WebRTC audio tracks -->
-    <div ref="audioContainerRef" class="hidden" />
   </main>
 </template>
