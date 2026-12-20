@@ -6,6 +6,7 @@ import {
   type VoiceParticipant,
   type VoiceRoom,
 } from '../stores/voiceroom';
+import { useAuthStore } from '../stores/auth';
 import { useActiveSpeaker } from '../composables/useActiveSpeaker';
 import Loader from '../components/Loader.vue';
 
@@ -25,10 +26,8 @@ function getWsBaseUrl(): string {
     return `${protocol}//${url.host}/api/voicechat/ws`;
   }
 
-  // Fallback for local dev when VITE_API_BASE_URL isn't set
   if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     return 'wss://cloud.codewalk.in/api/voicechat/ws';
-    // return 'ws://localhost:8000/api/voicechat/ws';
   }
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -38,10 +37,14 @@ function getWsBaseUrl(): string {
 const route = useRoute();
 const router = useRouter();
 const voiceStore = useVoiceChatStore();
+const authStore = useAuthStore();
 const { speakingIds, trackStream, untrackStream, cleanup: cleanupAudioAnalyser } =
   useActiveSpeaker(18);
 
-const roomId = computed<string>(() => String(route.params.id ?? ''));
+const roomId = computed<string>(() => {
+  const param = route.params.id;
+  return typeof param === 'string' ? param : Array.isArray(param) ? param[0] ?? '' : '';
+});
 const room = ref<VoiceRoom | null>(null);
 const loadingRoom = ref(true);
 const loadError = ref<string | null>(null);
@@ -57,7 +60,6 @@ const myDisplayName = ref<string | null>(null);
 const remotePeers = ref<VoiceParticipant[]>([]);
 
 const isMuted = ref(false);
-const isDeafened = ref(false);
 const copiedLink = ref(false);
 
 const wsRef = ref<WebSocket | null>(null);
@@ -69,9 +71,19 @@ const totalInRoom = computed<number>(() =>
   isConnected.value ? remotePeers.value.length + 1 : room.value?.participant_count ?? 0
 );
 
+const isRoomFull = computed<boolean>(() =>
+  Boolean(room.value && room.value.participant_count >= room.value.max_participants)
+);
+
 function getInitials(name: string): string {
   const clean = name.replace(/^Guest-/, '').slice(0, 2);
   return clean.toUpperCase() || 'G';
+}
+
+function sendSignal(ws: WebSocket, payload: Record<string, unknown>) {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
 }
 
 function createPeerConnection(remotePeerId: string): RTCPeerConnection {
@@ -84,14 +96,12 @@ function createPeerConnection(remotePeerId: string): RTCPeerConnection {
   }
 
   pc.onicecandidate = (event) => {
-    if (event.candidate && wsRef.value?.readyState === WebSocket.OPEN) {
-      wsRef.value.send(
-        JSON.stringify({
-          type: 'ice-candidate',
-          target: remotePeerId,
-          candidate: event.candidate,
-        })
-      );
+    if (event.candidate && wsRef.value) {
+      sendSignal(wsRef.value, {
+        type: 'ice-candidate',
+        target: remotePeerId,
+        candidate: event.candidate,
+      });
     }
   };
 
@@ -109,7 +119,7 @@ function createPeerConnection(remotePeerId: string): RTCPeerConnection {
       audioContainerRef.value?.appendChild(audioEl);
     }
 
-    audioEl.muted = isDeafened.value;
+    audioEl.muted = isMuted.value;
     audioEl.srcObject = remoteStream;
     void audioEl.play().catch(() => {
       autoplayBlocked.value = true;
@@ -136,6 +146,69 @@ function cleanupPeer(remotePeerId: string) {
   remotePeers.value = remotePeers.value.filter((p) => p.peer_id !== remotePeerId);
 }
 
+async function handleSignalingMessage(ws: WebSocket, msg: Record<string, any>) {
+  switch (msg.type) {
+    case 'joined': {
+      isConnected.value = true;
+      isConnecting.value = false;
+      myPeerId.value = msg.peerId;
+      myDisplayName.value = msg.displayName;
+      remotePeers.value = msg.peers ?? [];
+
+      for (const peer of remotePeers.value) {
+        const pc = createPeerConnection(peer.peer_id);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendSignal(ws, {
+          type: 'offer',
+          target: peer.peer_id,
+          sdp: pc.localDescription,
+        });
+      }
+      break;
+    }
+    case 'peer-joined': {
+      if (msg.peer && !remotePeers.value.some((p) => p.peer_id === msg.peer.peer_id)) {
+        remotePeers.value.push(msg.peer);
+      }
+      break;
+    }
+    case 'offer': {
+      if (!msg.sender) return;
+      const pc = createPeerConnection(msg.sender);
+      await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendSignal(ws, {
+        type: 'answer',
+        target: msg.sender,
+        sdp: pc.localDescription,
+      });
+      break;
+    }
+    case 'answer': {
+      const pc = msg.sender ? peerConnections.get(msg.sender) : undefined;
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+      }
+      break;
+    }
+    case 'ice-candidate': {
+      const pc = msg.sender ? peerConnections.get(msg.sender) : undefined;
+      if (pc && msg.candidate) {
+        await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+      }
+      break;
+    }
+    case 'peer-left': {
+      if (msg.peerId) {
+        cleanupPeer(msg.peerId);
+      }
+      break;
+    }
+  }
+}
+
 async function fetchRoomDetails() {
   if (!roomId.value) {
     loadError.value = 'Invalid room ID.';
@@ -158,21 +231,13 @@ async function fetchRoomDetails() {
 }
 
 async function joinAudio() {
-  if (isConnected.value || isConnecting.value || !room.value) {
-    console.warn('[voice] Skipped joinAudio:', {
-      isConnected: isConnected.value,
-      isConnecting: isConnecting.value,
-      hasRoom: !!room.value,
-    });
-    return;
-  }
+  if (isConnected.value || isConnecting.value || !room.value) return;
 
   isConnecting.value = true;
   rtcError.value = null;
   autoplayBlocked.value = false;
 
   try {
-    console.log('[voice] 1. Requesting microphone...');
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -181,105 +246,44 @@ async function joinAudio() {
       },
       video: false,
     });
-    console.log('[voice] 2. Microphone acquired:', stream.getAudioTracks()[0]?.label);
 
     localStreamRef.value = stream;
     trackStream('self', stream);
 
-    const wsUrl = `${getWsBaseUrl()}/${roomId.value}`;
-    console.log('[voice] 3. Opening WebSocket:', wsUrl);
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(`${getWsBaseUrl()}/${roomId.value}`);
     wsRef.value = ws;
 
     ws.onopen = () => {
-      console.log('[voice] 4. WebSocket OPEN (readyState:', ws.readyState, ')');
+      const token =
+        authStore.authData?.access_token ?? localStorage.getItem('accessToken') ?? '';
+      sendSignal(ws, { type: 'auth', token });
     };
 
     ws.onmessage = async (event) => {
-      const msg = JSON.parse(event.data);
-      console.log('[voice] 5. WS message received:', msg.type, msg);
-
       try {
-        if (msg.type === 'joined') {
-          isConnected.value = true;
-          isConnecting.value = false;
-          myPeerId.value = msg.peerId;
-          myDisplayName.value = msg.displayName;
-          remotePeers.value = msg.peers ?? [];
-
-          for (const peer of remotePeers.value) {
-            const pc = createPeerConnection(peer.peer_id);
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            console.log('[voice] Sending offer to', peer.peer_id);
-            ws.send(
-              JSON.stringify({
-                type: 'offer',
-                target: peer.peer_id,
-                sdp: pc.localDescription,
-              })
-            );
-          }
-        } else if (msg.type === 'peer-joined' && msg.peer) {
-          if (!remotePeers.value.some((p) => p.peer_id === msg.peer.peer_id)) {
-            remotePeers.value.push(msg.peer);
-          }
-        } else if (msg.type === 'offer' && msg.sender) {
-          const pc = createPeerConnection(msg.sender);
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          console.log('[voice] Sending answer to', msg.sender);
-          ws.send(
-            JSON.stringify({
-              type: 'answer',
-              target: msg.sender,
-              sdp: pc.localDescription,
-            })
-          );
-        } else if (msg.type === 'answer' && msg.sender) {
-          const pc = peerConnections.get(msg.sender);
-          if (pc) {
-            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          }
-        } else if (msg.type === 'ice-candidate' && msg.sender && msg.candidate) {
-          const pc = peerConnections.get(msg.sender);
-          if (pc) {
-            await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-          }
-        } else if (msg.type === 'peer-left' && msg.peerId) {
-          cleanupPeer(msg.peerId);
-        }
-      } catch (msgErr) {
-        console.error('[voice] Error handling WS message:', msg.type, msgErr);
+        const msg = JSON.parse(event.data);
+        await handleSignalingMessage(ws, msg);
+      } catch {
+        rtcError.value = 'Failed to process signaling message.';
       }
     };
 
-    ws.onerror = (err) => {
-      console.error('[voice] WebSocket error:', err);
+    ws.onerror = () => {
       rtcError.value = 'WebSocket signaling error. Check that the backend is reachable.';
       isConnecting.value = false;
     };
 
     ws.onclose = (event) => {
-      console.warn('[voice] WebSocket closed:', {
-        code: event.code,
-        reason: event.reason,
-        wasClean: event.wasClean,
-      });
       if (event.code === 1008 && event.reason) {
         rtcError.value = event.reason;
       } else if (!isConnected.value && !rtcError.value) {
         rtcError.value = `WebSocket closed before joining (code ${event.code}).`;
       }
-      isConnecting.value = false;
       leaveAudio();
     };
   } catch (err) {
-    console.error('[voice] joinAudio caught error:', err);
     rtcError.value =
       err instanceof Error ? err.message : 'Could not access microphone or connect.';
-    isConnecting.value = false;
     leaveAudio();
   }
 }
@@ -305,7 +309,6 @@ function leaveAudio() {
   myDisplayName.value = null;
   remotePeers.value = [];
   isMuted.value = false;
-  isDeafened.value = false;
   autoplayBlocked.value = false;
 }
 
@@ -318,21 +321,8 @@ function toggleMute() {
   isMuted.value = nextMuted;
 }
 
-function toggleDeafen() {
-  const nextDeafened = !isDeafened.value;
-  isDeafened.value = nextDeafened;
-
-  const container = audioContainerRef.value;
-  if (!container) return;
-  container.querySelectorAll('audio').forEach((el) => {
-    el.muted = nextDeafened;
-  });
-}
-
 function unlockAudioPlayback() {
-  const container = audioContainerRef.value;
-  if (!container) return;
-  container.querySelectorAll('audio').forEach((el) => {
+  audioContainerRef.value?.querySelectorAll('audio').forEach((el) => {
     void el.play().catch(() => {});
   });
   autoplayBlocked.value = false;
@@ -446,7 +436,7 @@ onUnmounted(() => {
             v-if="!isConnected"
             type="button"
             @click="joinAudio"
-            :disabled="isConnecting || room.participant_count >= room.max_participants"
+            :disabled="isConnecting || isRoomFull"
             class="font-button inline-flex items-center gap-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
           >
             {{ isConnecting ? 'Connecting...' : 'Join Voice' }}
@@ -537,7 +527,10 @@ onUnmounted(() => {
               <p class="text-sm font-semibold text-ink truncate">
                 {{ myDisplayName }} <span class="text-xs font-normal text-ink-muted">(You)</span>
               </p>
-              <p class="text-xs mt-0.5" :class="isMuted ? 'text-warning' : speakingIds.has('self') ? 'text-success font-medium' : 'text-ink-muted'">
+              <p
+                class="text-xs mt-0.5"
+                :class="isMuted ? 'text-warning' : speakingIds.has('self') ? 'text-success font-medium' : 'text-ink-muted'"
+              >
                 {{ isMuted ? 'Muted' : speakingIds.has('self') ? 'Speaking...' : 'Listening' }}
               </p>
             </div>
@@ -594,19 +587,6 @@ onUnmounted(() => {
             class="font-button px-4 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
           >
             {{ isMuted ? 'Unmute Mic' : 'Mute Mic' }}
-          </button>
-
-          <button
-            type="button"
-            @click="toggleDeafen"
-            :class="
-              isDeafened
-                ? 'bg-warning/15 text-warning border-warning/30'
-                : 'bg-surface text-ink border-secondary/30 hover:bg-surface-card'
-            "
-            class="font-button px-4 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
-          >
-            {{ isDeafened ? 'Undeafen' : 'Deafen' }}
           </button>
         </div>
       </section>

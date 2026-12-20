@@ -11,6 +11,7 @@ const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Jobs', to: '/jobs' },
   { label: 'Nodes', to: '/nodes' },
+  { label: 'Voice Rooms', to: '/voice-chat' }
 ];
 
 function isActive(path: string): boolean {
